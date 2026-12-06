@@ -1,5 +1,5 @@
 
-"""Hybrid retrieval: BGE-M3 dense search + BM25 keyword search, fused with
+"""Hybrid retrieval: MiniLM dense search + BM25 keyword search, fused with
 Reciprocal Rank Fusion (RRF), then gated by dense cosine distance so unrelated
 questions are still refused."""
 
@@ -60,6 +60,7 @@ def trace_retrieval_outputs(outputs) -> dict:
 def get_embedder():
     from sentence_transformers import SentenceTransformer
 
+    log_info(f"Loading embedding model: {config.EMBEDDING_MODEL}")
     return SentenceTransformer(config.EMBEDDING_MODEL)
 
 

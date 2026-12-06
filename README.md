@@ -6,7 +6,7 @@ The app uses:
 
 - **Streamlit** for the web interface and PDF viewer.
 - **PyMuPDF** to extract text and render PDF pages.
-- **BGE-M3** through Sentence Transformers to create embeddings.
+- **all-MiniLM-L6-v2** through Sentence Transformers to create embeddings.
 - **ChromaDB** to store and search textbook chunks locally.
 - **BM25** for keyword retrieval, combined with semantic retrieval.
 - **Groq** to generate answers from the retrieved evidence.
@@ -136,7 +136,7 @@ The app reads settings from `.env`. All settings have defaults, but you need to 
 | --- | --- | --- |
 | `GROQ_API_KEY` | *(unset)* | API key used for Groq answer generation. |
 | `GROQ_MODEL` | `llama-3.3-70b-versatile` | Groq chat model. |
-| `EMBEDDING_MODEL` | `BAAI/bge-m3` | Sentence Transformers model used for embeddings. |
+| `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Sentence Transformers model used for embeddings. |
 | `TOP_K` | `6` | Maximum number of ranked chunks considered for the answer. |
 | `MAX_DISTANCE` | `0.45` | Maximum dense cosine distance allowed by the evidence check. |
 | `HYBRID` | `true` | Set to `false` to use semantic retrieval without BM25 fusion. |
