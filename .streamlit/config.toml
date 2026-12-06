@@ -1,0 +1,3 @@
+[server]
+# Serves ./static/* at /app/static/* so cited PDFs open at #page=N
+enableStaticServing = true

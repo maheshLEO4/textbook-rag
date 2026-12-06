@@ -1,0 +1,27 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Application data and uploaded PDFs
+data/
+static/books/
+storage/
+logs/
+*.log
+
+# Vector databases
+chroma/
+.chroma/
+
+# Cache
+.pytest_cache/
+.DS_Store
