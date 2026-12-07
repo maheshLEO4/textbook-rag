@@ -16,6 +16,7 @@ import numpy as np
 from langsmith import traceable
 
 from . import config
+from .conversation import retrieval_query
 from .observability import log_info, log_error
 
 
@@ -27,6 +28,7 @@ def trace_retrieval_inputs(inputs: dict) -> dict:
     """Capture retrieval settings without recording the question text."""
     return {
         "question_length": len(inputs.get("question", "")),
+        "history_message_count": len(inputs.get("history", [])),
         "book_count": len(inputs.get("book_ids", [])),
         "top_k": inputs.get("top_k"),
         "max_distance": inputs.get("max_distance"),
@@ -239,6 +241,7 @@ def retrieve(
     book_ids: list[str],
     top_k: int | None = None,
     max_distance: float | None = None,
+    history: list[dict[str, str]] | None = None,
 ) -> tuple[list[Source], list[Source]]:
     """Return (kept, candidates). Kept sources passed the evidence check."""
 
@@ -258,7 +261,8 @@ def retrieve(
 
         col = get_collection()
         where = _where(book_ids)
-        qvec = embed([question])[0]
+        search_query = retrieval_query(question, history or [])
+        qvec = embed([search_query])[0]
 
         # 1. Dense search
         n_dense = (
@@ -298,7 +302,7 @@ def retrieve(
             index = _get_bm25(book_ids)
 
             for rank, (i, _score) in enumerate(
-                index.search(question, config.BM25_CANDIDATES),
+                index.search(search_query, config.BM25_CANDIDATES),
                 1,
             ):
                 cid = index.ids[i]

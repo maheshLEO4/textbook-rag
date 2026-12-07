@@ -121,8 +121,11 @@ Use **Manage books** in the sidebar to delete an indexed book and its stored chu
 - Dense semantic search uses the configured embedding model.
 - BM25 keyword search runs over the same chunks, including section titles.
 - By default, Reciprocal Rank Fusion combines the two result lists.
+- Follow-up questions use up to the six most recent chat messages (up to 1,200 characters each) to provide conversational context for retrieval and answer generation. History helps resolve references; factual claims must still be supported by passages retrieved for the current question.
 - A distance threshold checks that retrieved evidence is sufficiently related to the question. If the evidence is insufficient, the app declines to answer from general knowledge.
 - Groq generates answers using only the selected evidence. Citation markers are checked against the retrieved source IDs before the answer is displayed.
+
+Recent chat messages are sent to Groq along with the current question and retrieved passages. History is kept in Streamlit session state and is not a permanent conversation archive.
 
 ### PDF citations
 

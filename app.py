@@ -9,6 +9,7 @@ import streamlit as st
 from langsmith import traceable
 
 from rag import config, ingest, retrieval
+from rag.conversation import recent_history
 from rag.answer import generate_answer
 from rag.observability import log_info, log_error
 
@@ -32,6 +33,7 @@ def _trace_question_inputs(inputs: dict) -> dict:
 
     return {
         "question_length": len(question),
+        "history_message_count": len(inputs.get("history", [])),
         "selected_book_count": len(selected),
         # Book IDs are hashes, not titles or document contents.
         "selected_book_ids": selected,
@@ -57,7 +59,11 @@ def _trace_question_outputs(output) -> dict:
     process_inputs=_trace_question_inputs,
     process_outputs=_trace_question_outputs,
 )
-def process_question(question: str, selected: list[str]):
+def process_question(
+    question: str,
+    selected: list[str],
+    history: list[dict[str, str]],
+):
     """Run retrieval and answer generation as one parent LangSmith trace."""
     started = time.perf_counter()
     log_info(
@@ -66,8 +72,8 @@ def process_question(question: str, selected: list[str]):
     )
 
     try:
-        kept, candidates = retrieval.retrieve(question, selected)
-        result = generate_answer(question, kept)
+        kept, candidates = retrieval.retrieve(question, selected, history=history)
+        result = generate_answer(question, kept, history=history)
 
         elapsed = round(time.perf_counter() - started, 2)
         log_info(
@@ -243,7 +249,12 @@ with box:
             else:
                 try:
                     with st.spinner("Searching textbooks…"):
-                        kept, candidates, result = process_question(question, selected)
+                        history = recent_history(st.session_state.history[:-1])
+                        kept, candidates, result = process_question(
+                            question,
+                            selected,
+                            history,
+                        )
 
                     st.markdown(result.answer)
                     srcs = [asdict(s) for s in result.sources]
