@@ -1,6 +1,6 @@
-# Textbook RAG
+# Agentic Textbook Assistant
 
-A local textbook question-answering app built with Python and Streamlit. Upload text-based PDF textbooks, ask questions about their contents, and get answers grounded in retrieved passages with citations to the PDF pages.
+A local textbook question-answering app built with Python and Streamlit. Upload text-based PDF textbooks, ask questions about their contents, and get answers grounded in retrieved passages with citations to the PDF pages. A LangGraph workflow exposes six user-controlled tools for search, comparisons, query rewriting, verification, topic summaries, and quizzes.
 
 The app uses:
 
@@ -10,6 +10,7 @@ The app uses:
 - **ChromaDB** to store and search textbook chunks locally.
 - **BM25** for keyword retrieval, combined with semantic retrieval.
 - **Groq** to generate answers from the retrieved evidence.
+- **LangChain and LangGraph** for permission-limited tools and workflow orchestration.
 
 Scanned/image-only PDFs are not supported. Use PDFs with selectable text.
 
@@ -102,6 +103,12 @@ This app currently stores its catalog and ChromaDB under `data/` and uploaded PD
 4. Ask a question in the chat box.
 5. Review the answer and its cited sources. Expand a source to see its passage and section, then choose **Open page** to view the corresponding PDF page.
 
+The **Agent Tools** section in the sidebar lets you enable or disable each tool for the current session. All tools are enabled initially. Use **Enable All** or **Disable All** to change the set quickly; the backend independently checks permissions before dispatching a tool. The assistant responds conversationally to greetings, capability questions, and casual chat without searching textbooks. For other requests, the LLM chooses whether an enabled tool is needed; textbook questions use retrieval, and study tasks use their matching specialized tools.
+
+The **Agent Activity** panel reports tool and retrieval statuses, call counts, and request timing. The expandable run status also shows completed workflow details, including the rewritten query when follow-up rewriting is used. Topic summaries retrieve relevant passages from the selected books and do not depend on section headings. Select a tool-specific operation in your question, for example “Summarize deadlocks,” “Verify this claim,” or “Generate 5 easy MCQs about scheduling.”
+
+System prompts and reusable task instructions are centralized in `rag/prompts.py`.
+
 The PDF viewer also supports previous/next navigation, direct page selection, zoom, and height controls. The app displays physical PDF page numbers, which may differ from printed page numbers in the book.
 
 Use **Manage books** in the sidebar to delete an indexed book and its stored chunks. Chat history is kept in Streamlit session state and is not a permanent conversation archive.
@@ -122,10 +129,11 @@ Use **Manage books** in the sidebar to delete an indexed book and its stored chu
 - BM25 keyword search runs over the same chunks, including section titles.
 - By default, Reciprocal Rank Fusion combines the two result lists.
 - Follow-up questions use up to the six most recent chat messages (up to 1,200 characters each) to provide conversational context for retrieval and answer generation. History helps resolve references; factual claims must still be supported by passages retrieved for the current question.
-- A distance threshold checks that retrieved evidence is sufficiently related to the question. If the evidence is insufficient, the app declines to answer from general knowledge.
-- Groq generates answers using only the selected evidence. Citation markers are checked against the retrieved source IDs before the answer is displayed.
+- A distance threshold checks that retrieved evidence is sufficiently related to the question. If a textbook answer lacks sufficient evidence, the app declines to answer from general knowledge.
+- Groq generates textbook answers using only the selected evidence. Citation markers are checked against the retrieved source IDs before the answer is displayed; conversational replies do not require textbook citations.
+- Topic summaries use retrieved passages as their only factual evidence. Quiz and verification results validate every returned source ID against current-request sources.
 
-Recent chat messages are sent to Groq along with the current question and retrieved passages. History is kept in Streamlit session state and is not a permanent conversation archive.
+Recent chat messages are sent to Groq along with the current question and retrieved passages when relevant. History and tool selections are kept in Streamlit session state and are not permanent records.
 
 ### PDF citations
 
@@ -186,6 +194,12 @@ rag/
   ingest.py         PDF extraction, section detection, chunking, and indexing
   retrieval.py      Embeddings, ChromaDB, BM25, and result fusion
   answer.py         Groq answer generation and citation validation
+agent/
+  graph.py          LangGraph routing, bounded execution, and performance metrics
+  tools.py          Six permission-guarded LangChain tools
+  permissions.py    Session allowlist and backend permission checks
+  state.py          Typed LangGraph state
+tests/              Mocked tests for tools, permissions, routing, and retrieval filters
 requirements.txt    Python dependencies
 .env.example        Example environment configuration
 ```

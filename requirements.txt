@@ -3,6 +3,9 @@ pymupdf>=1.24
 chromadb>=0.5
 sentence-transformers>=3.0
 groq>=0.11
+langchain-core>=0.3.51,<2
+langchain-groq>=0.3.2,<2
+langgraph>=0.2.70,<2
 python-dotenv>=1.0
 langsmith 
 loguru

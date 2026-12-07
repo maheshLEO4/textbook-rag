@@ -1,7 +1,14 @@
 from __future__ import annotations
 
+import re
+
 MAX_HISTORY_MESSAGES = 6
 MAX_HISTORY_MESSAGE_CHARS = 1200
+FOLLOW_UP_REFERENCE = re.compile(
+    r"\b(?:it|its|they|them|that|those|this|these|former|latter|previous|"
+    r"second point|first point)\b",
+    re.IGNORECASE,
+)
 
 
 def recent_history(history: list[dict]) -> list[dict[str, str]]:
@@ -20,7 +27,7 @@ def recent_history(history: list[dict]) -> list[dict[str, str]]:
 
 
 def retrieval_query(question: str, history: list[dict[str, str]]) -> str:
-    if not history:
+    if not history or not FOLLOW_UP_REFERENCE.search(question):
         return question
 
     previous_turns = "\n".join(

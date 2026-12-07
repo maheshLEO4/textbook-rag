@@ -89,12 +89,20 @@ def get_collection():
     )
 
 
-def _where(book_ids: list[str]) -> dict:
-    return (
+def _where(book_ids: list[str], section_filter: str | None = None) -> dict:
+    book_filter = (
         {"book_id": book_ids[0]}
         if len(book_ids) == 1
         else {"book_id": {"$in": book_ids}}
     )
+    if not section_filter:
+        return book_filter
+    return {
+        "$and": [
+            book_filter,
+            {"section": section_filter},
+        ]
+    }
 
 
 # -----------------------------------------------------------------
@@ -177,9 +185,12 @@ def invalidate_bm25() -> None:
     log_info("BM25 cache invalidated")
 
 
-def _get_bm25(book_ids: list[str]) -> BM25Index:
+def _get_bm25(
+    book_ids: list[str],
+    section_filter: str | None = None,
+) -> BM25Index:
     col = get_collection()
-    key = tuple(sorted(book_ids))
+    key = (tuple(sorted(book_ids)), section_filter)
     version = col.count()
 
     cached = _bm25_cache.get(key)
@@ -188,7 +199,7 @@ def _get_bm25(book_ids: list[str]) -> BM25Index:
         return cached[1]
 
     data = col.get(
-        where=_where(book_ids),
+        where=_where(book_ids, section_filter),
         include=["documents", "metadatas"],
     )
 
@@ -242,6 +253,7 @@ def retrieve(
     top_k: int | None = None,
     max_distance: float | None = None,
     history: list[dict[str, str]] | None = None,
+    section_filter: str | None = None,
 ) -> tuple[list[Source], list[Source]]:
     """Return (kept, candidates). Kept sources passed the evidence check."""
 
@@ -260,7 +272,7 @@ def retrieve(
             return [], []
 
         col = get_collection()
-        where = _where(book_ids)
+        where = _where(book_ids, section_filter)
         search_query = retrieval_query(question, history or [])
         qvec = embed([search_query])[0]
 
@@ -299,7 +311,7 @@ def retrieve(
 
         # 2. BM25 keyword search
         if config.HYBRID:
-            index = _get_bm25(book_ids)
+            index = _get_bm25(book_ids, section_filter)
 
             for rank, (i, _score) in enumerate(
                 index.search(search_query, config.BM25_CANDIDATES),
@@ -413,3 +425,22 @@ def retrieve(
     except Exception:
         log_error("Retrieval failed")
         raise
+
+
+def available_sections(book_ids: list[str]) -> list[str]:
+    """Return unique section paths for the selected books."""
+    if not book_ids:
+        return []
+
+    data = get_collection().get(
+        where=_where(book_ids),
+        include=["metadatas"],
+    )
+    return sorted(
+        {
+            section
+            for metadata in data["metadatas"]
+            if (section := metadata.get("section"))
+        },
+        key=str.casefold,
+    )
