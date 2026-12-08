@@ -54,6 +54,18 @@ def _parse_json(raw: str) -> dict:
     return data
 
 
+def _is_json_validation_error(error: Exception) -> bool:
+    body = getattr(error, "body", None)
+    if getattr(error, "status_code", None) != 400 or not isinstance(body, dict):
+        return False
+
+    details = body.get("error")
+    return (
+        isinstance(details, dict)
+        and details.get("code") == "json_validate_failed"
+    )
+
+
 def _trace_answer_inputs(inputs: dict) -> dict:
     """Keep sensitive question and textbook content out of trace inputs."""
     question = inputs.get("question", "")
@@ -113,13 +125,26 @@ def generate_answer(
             }
         )
 
-        resp = client.chat.completions.create(
-            model=config.GROQ_MODEL,
-            temperature=0.1,
-            max_tokens=2048,
-            response_format={"type": "json_object"},
-            messages=messages,
-        )
+        request = {
+            "model": config.GROQ_MODEL,
+            "temperature": 0.1,
+            "max_tokens": 2048,
+            "messages": messages,
+        }
+        try:
+            resp = client.chat.completions.create(
+                **request,
+                response_format={"type": "json_object"},
+            )
+        except Exception as error:
+            if not _is_json_validation_error(error):
+                raise
+
+            log_info(
+                "Groq rejected constrained JSON generation; retrying without "
+                "response_format"
+            )
+            resp = client.chat.completions.create(**request)
 
         # Log token usage without logging prompts or generated content.
         usage = getattr(resp, "usage", None)
