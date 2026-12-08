@@ -8,7 +8,7 @@ import streamlit as st
 from langsmith import traceable
 
 from rag import config, ingest, retrieval
-from rag.conversation import recent_history
+from rag.conversation import recent_history, rewrite_question
 from rag.answer import generate_answer
 from rag.observability import log_info, log_error
 
@@ -143,8 +143,9 @@ def process_question(
     )
 
     try:
-        kept, candidates = retrieval.retrieve(question, selected, history=history)
-        result = generate_answer(question, kept, history=history)
+        standalone_question = rewrite_question(question, history)
+        kept, candidates = retrieval.retrieve(standalone_question, selected)
+        result = generate_answer(standalone_question, kept)
 
         elapsed = round(time.perf_counter() - started, 2)
         log_info(
@@ -272,16 +273,20 @@ def render_debug(lines: list[str]):
             st.text(line)
 
 
+def render_message_body(m: dict, idx: int):
+    if m.get("error"):
+        st.error(m["content"])
+        return
+    st.markdown(m["content"])
+    if m.get("sources"):
+        render_sources(m["sources"], idx)
+    if m.get("debug"):
+        render_debug(m["debug"])
+
+
 def render_message(m: dict, idx: int):
     with st.chat_message(m["role"]):
-        if m.get("error"):
-            st.error(m["content"])
-            return
-        st.markdown(m["content"])
-        if m.get("sources"):
-            render_sources(m["sources"], idx)
-        if m.get("debug"):
-            render_debug(m["debug"])
+        render_message_body(m, idx)
 
 
 # ------------------------------------------------------------------ sidebar
@@ -344,9 +349,18 @@ with st.sidebar:
     if indexed:
         with st.expander("Manage books"):
             for k, v in indexed.items():
-                with st.popover(f"Delete: {v['title']}", use_container_width=True):
-                    st.write(f"Delete **{v['title']}** and its index? This can't be undone.")
-                    if st.button("Delete book", key=f"del_{k}", type="primary"):
+                with st.popover(f"🗑️ {v['title']}", use_container_width=True):
+                    st.warning(
+                        f"Delete **{v['title']}**, its PDF, and its search index? "
+                        "This cannot be undone."
+                    )
+                    if st.button(
+                        "Delete permanently",
+                        key=f"del_{k}",
+                        type="primary",
+                        icon="🗑️",
+                        use_container_width=True,
+                    ):
                         ingest.delete_book(k)
                         log_info(f"Book deleted | book_id={k}")
                         if (st.session_state.get("viewer") or {}).get("book_id") == k:
@@ -410,7 +424,7 @@ with box:
                     "debug": debug_lines if show_debug else [],
                 })
                 msg_idx = len(st.session_state.history) - 1
-                render_message(st.session_state.history[msg_idx], msg_idx)
+                render_message_body(st.session_state.history[msg_idx], msg_idx)
 
                 if srcs:
                     open_in_viewer(srcs[0])  # show the top cited page automatically
