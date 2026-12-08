@@ -417,6 +417,11 @@ with box:
                     f"{c.book_title} {c.pages} · {c.section}"
                     for c in candidates
                 ]
+                if show_debug and not debug_lines:
+                    debug_lines = [
+                        "No retrieval candidates found for the selected book. "
+                        "Check whether its PDF is indexed and contains searchable text."
+                    ]
                 st.session_state.history.append({
                     "role": "assistant",
                     "content": result.answer,
