@@ -86,6 +86,37 @@ class GenerateAnswerTests(unittest.TestCase):
         error = self._bad_request_error("invalid_request")
         self.assertFalse(_is_json_validation_error(error))
 
+    def test_uses_structured_citations_when_answer_has_no_inline_markers(self):
+        response = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=(
+                            '{"answerable": true, '
+                            '"answer": "A supported answer.", '
+                            '"citations": ["S1"]}'
+                        )
+                    )
+                )
+            ]
+        )
+        client = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(create=Mock(return_value=response)),
+            )
+        )
+        groq = SimpleNamespace(Groq=Mock(return_value=client))
+
+        with (
+            patch.object(config, "GROQ_API_KEY", "test-key"),
+            patch.dict(sys.modules, {"groq": groq}),
+        ):
+            result = generate_answer("Question", [self.source], history=[])
+
+        self.assertFalse(result.refused)
+        self.assertEqual(result.answer, "A supported answer.\n\n[S1]")
+        self.assertEqual(result.sources, [self.source])
+
 
 if __name__ == "__main__":
     unittest.main()

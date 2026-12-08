@@ -201,12 +201,19 @@ def generate_answer(
             log_info("Answer generation refused: insufficient source support")
             return AnswerResult(REFUSAL, [], True)
 
-        # Verify citations: drop invented IDs, require at least one real one.
-        used = [
+        # Prefer inline citations, but accept the model's structured citations
+        # field when it omitted markers from the prose.
+        inline_used = [
             i
             for i in dict.fromkeys(re.findall(r"\[(S\d+)\]", text))
             if i in valid
         ]
+        declared = data.get("citations", [])
+        declared_used = [
+            i
+            for i in dict.fromkeys(declared)
+            if isinstance(i, str) and i in valid
+        ] if isinstance(declared, list) else []
 
         text = re.sub(
             r"\[(S\d+)\]",
@@ -214,9 +221,14 @@ def generate_answer(
             text,
         )
 
+        used = list(dict.fromkeys(inline_used + declared_used))
+
         if not used:
             log_info("Answer generation refused: no valid citations")
             return AnswerResult(REFUSAL, [], True)
+
+        if not inline_used:
+            text += "\n\n" + " ".join(f"[{source_id}]" for source_id in used)
 
         result = AnswerResult(
             text,
