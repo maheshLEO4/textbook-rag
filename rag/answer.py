@@ -66,6 +66,33 @@ def _is_json_validation_error(error: Exception) -> bool:
     )
 
 
+def _response_format() -> dict:
+    """Use strict JSON Schema for GPT-OSS; retain JSON mode for other models."""
+    if config.GROQ_MODEL not in {"openai/gpt-oss-20b", "openai/gpt-oss-120b"}:
+        return {"type": "json_object"}
+
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "textbook_answer",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "answerable": {"type": "boolean"},
+                    "answer": {"type": "string"},
+                    "citations": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                    },
+                },
+                "required": ["answerable", "answer", "citations"],
+                "additionalProperties": False,
+            },
+        },
+    }
+
+
 def _trace_answer_inputs(inputs: dict) -> dict:
     """Keep sensitive question and textbook content out of trace inputs."""
     question = inputs.get("question", "")
@@ -118,10 +145,15 @@ def generate_answer(
         client = Groq(api_key=config.GROQ_API_KEY)
         messages = [{"role": "system", "content": SYSTEM_PROMPT}]
         messages.extend(history or [])
+        llm_payload = f"SOURCES:\n{_context(sources)}\n\nQUESTION: {question}"
+        # This is intentionally verbose: deployed Streamlit logs will show the
+        # exact grounded passages and question sent to Groq. Treat the log as
+        # sensitive because it now contains user questions and book excerpts.
+        log_info(f"Groq request payload:\n{llm_payload}")
         messages.append(
             {
                 "role": "user",
-                "content": f"SOURCES:\n{_context(sources)}\n\nQUESTION: {question}",
+                "content": llm_payload,
             }
         )
 
@@ -134,7 +166,7 @@ def generate_answer(
         try:
             resp = client.chat.completions.create(
                 **request,
-                response_format={"type": "json_object"},
+                response_format=_response_format(),
             )
         except Exception as error:
             if not _is_json_validation_error(error):

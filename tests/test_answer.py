@@ -7,7 +7,7 @@ import httpx
 from groq import BadRequestError
 
 from rag import config
-from rag.answer import _is_json_validation_error, generate_answer
+from rag.answer import _is_json_validation_error, _response_format, generate_answer
 from rag.retrieval import Source
 
 
@@ -78,7 +78,7 @@ class GenerateAnswerTests(unittest.TestCase):
         self.assertEqual(create.call_count, 2)
         self.assertEqual(
             create.call_args_list[0].kwargs["response_format"],
-            {"type": "json_object"},
+            _response_format(),
         )
         self.assertNotIn("response_format", create.call_args_list[1].kwargs)
 
